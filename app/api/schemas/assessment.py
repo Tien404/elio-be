@@ -66,6 +66,7 @@ class Assignment(ResponseModel):
     instructions: str | None
     mode: Literal["INDIVIDUAL", "GROUP"]
     maxGroupSize: int | None
+    minGroupSize: int | None = None
     groupFormation: Literal["SELF", "INSTRUCTOR"]
     status: Literal["DRAFT", "PUBLISHED", "ARCHIVED"]
     openAt: Instant

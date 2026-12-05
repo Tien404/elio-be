@@ -225,17 +225,31 @@ class QuizService:
         with self.database.transaction() as connection:
             sql = Sql(connection)
             require_teacher(CourseRepository(sql), actor, offering_id)
-            self._check_quiz(sql, offering_id, data)
-            quiz_id = QuizRepository(sql).insert_quiz(offering_id=offering_id, data=data)
-            if data.get("questions"):
-                self._replace_selections(sql, quiz_id, offering_id, data["questions"])
-            AuditRepository(sql).record(
-                actor_id=actor.user_id,
-                action="QUIZ_CREATED",
-                target_type="QUIZ",
-                target_id=quiz_id,
-            )
+            quiz_id = self.insert_quiz(sql, actor, offering_id, data)
             return self._teacher_view(sql, quiz_id)
+
+    def insert_quiz(self, sql, actor, offering_id, data, *, imported_questions=()):
+        """Insert on the caller's authorized transaction."""
+        self._check_quiz(sql, offering_id, data)
+        repo = QuizRepository(sql)
+        quiz_id = repo.insert_quiz(offering_id=offering_id, data=data)
+        if imported_questions:
+            bank_id = repo.bank_id(offering_id)
+            edited = {}
+            for question in imported_questions:
+                question_id = repo.insert_question(bank_id=bank_id, data=question)
+                repo.add_to_quiz(quiz_id, question_id)
+                edited[question_id] = question
+            self._spread_points(sql, quiz_id, edited)
+        elif data.get("questions"):
+            self._replace_selections(sql, quiz_id, offering_id, data["questions"])
+        AuditRepository(sql).record(
+            actor_id=actor.user_id,
+            action="QUIZ_CREATED",
+            target_type="QUIZ",
+            target_id=quiz_id,
+        )
+        return quiz_id
 
     def list_quizzes(self, *, actor: Actor, offering_id: int, page: int, page_size: int):
         with self.database.transaction() as connection:

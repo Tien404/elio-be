@@ -8,6 +8,7 @@ from .groups import router as groups
 from .identity import router as identity
 from .notifications import router as notifications
 from .offerings import router as offerings
+from .pdf_imports import router as pdf_imports
 from .progress import router as progress
 from .projections import router as projections
 from .quizzes import router as quizzes
@@ -25,6 +26,7 @@ ROUTERS = [
     identity,
     notifications,
     offerings,
+    pdf_imports,
     progress,
     projections,
     quizzes,

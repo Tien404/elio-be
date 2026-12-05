@@ -40,6 +40,7 @@ def assignment_view(row: dict[str, Any]) -> dict[str, Any]:
         "instructions": row["instructions"] or None,
         "mode": "GROUP" if row["is_group_work"] else "INDIVIDUAL",
         "maxGroupSize": row["max_group_size"],
+        "minGroupSize": row.get("min_group_size"),
         "groupFormation": row["group_formation"],
         "status": row["status"],
         "openAt": row["open_at"],
@@ -133,6 +134,11 @@ class SubmissionService:
             raise ApiError(
                 400, "INVALID_REQUEST", "Group work needs maxGroupSize; individual work has none."
             )
+        minimum = data.get("minGroupSize")
+        if minimum is not None and (
+            data["mode"] != "GROUP" or not 1 <= minimum <= data["maxGroupSize"]
+        ):
+            raise ApiError(422, "INVALID_GROUP_SIZE", "Check the group size range.")
         if data["topicId"] is not None:
             topic = ContentRepository(sql).get_topic(data["topicId"])
             if topic is None or topic.offering_id != offering_id:
@@ -166,27 +172,34 @@ class SubmissionService:
         with self.database.transaction() as connection:
             sql = Sql(connection)
             require_teacher(CourseRepository(sql), actor, offering_id)
-            self._validate_assignment(sql, actor, offering_id, data)
-            repo = AssessmentRepository(sql)
-            assignment_id = repo.insert_assignment(offering_id=offering_id, data=data)
-            sql.execute(
-                "UPDATE assignments SET group_formation=%s WHERE activity_id=%s",
-                data.get("groupFormation", "SELF"),
-                assignment_id,
+            assignment_id = self.insert_assignment(sql, actor, offering_id, data)
+            return self._assignment_view(
+                sql, AssessmentRepository(sql).get_assignment(assignment_id)
             )
-            repo.set_attachments(assignment_id, data["fileIds"])
-            for file_id in data["fileIds"]:
-                ContentRepository(sql).attach_file(file_id)
-            AuditRepository(sql).record(
-                actor_id=actor.user_id,
-                action="ASSIGNMENT_CREATED",
-                target_type="ASSIGNMENT",
-                target_id=assignment_id,
-                details={"status": data["status"]},
-            )
-            if data["status"] == "PUBLISHED":
-                _notify_published(sql, actor, offering_id, assignment_id, data["title"])
-            return self._assignment_view(sql, repo.get_assignment(assignment_id))
+
+    def insert_assignment(self, sql, actor, offering_id, data):
+        """Insert on the caller's authorized transaction."""
+        self._validate_assignment(sql, actor, offering_id, data)
+        repo = AssessmentRepository(sql)
+        assignment_id = repo.insert_assignment(offering_id=offering_id, data=data)
+        sql.execute(
+            "UPDATE assignments SET group_formation=%s WHERE activity_id=%s",
+            data.get("groupFormation", "SELF"),
+            assignment_id,
+        )
+        repo.set_attachments(assignment_id, data["fileIds"])
+        for file_id in data["fileIds"]:
+            ContentRepository(sql).attach_file(file_id)
+        AuditRepository(sql).record(
+            actor_id=actor.user_id,
+            action="ASSIGNMENT_CREATED",
+            target_type="ASSIGNMENT",
+            target_id=assignment_id,
+            details={"status": data["status"]},
+        )
+        if data["status"] == "PUBLISHED":
+            _notify_published(sql, actor, offering_id, assignment_id, data["title"])
+        return assignment_id
 
     def list_assignments(self, *, actor, offering_id, page, page_size):
         with self.database.transaction() as connection:
@@ -240,6 +253,7 @@ class SubmissionService:
                     "weight",
                     "mandatory",
                     "maxGroupSize",
+                    "minGroupSize",
                 ]
             }
             data["fileIds"] = repo.attachment_ids(assignment_id)
@@ -281,6 +295,20 @@ class SubmissionService:
                         "Only deadline extensions before grading are allowed.",
                     )
             self._validate_assignment(sql, actor, row["offering_id"], data, assignment_id)
+            if old["status"] == "DRAFT" and data["status"] == "PUBLISHED" and data["minGroupSize"]:
+                sizes = sql.all(
+                    """SELECT COUNT(m.student_id) AS size FROM assignment_groups g
+                       LEFT JOIN group_members m ON m.group_id = g.group_id
+                       WHERE g.assignment_id = %s GROUP BY g.group_id""",
+                    assignment_id,
+                )
+                if not sizes or any(
+                    not data["minGroupSize"] <= item["size"] <= data["maxGroupSize"]
+                    for item in sizes
+                ):
+                    raise ApiError(
+                        422, "INVALID_GROUP_SIZE", "Check group sizes before publishing."
+                    )
             repo.update_assignment(assignment_id, data)
             sql.execute(
                 "UPDATE assignments SET group_formation=%s WHERE activity_id=%s",

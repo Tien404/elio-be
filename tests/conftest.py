@@ -20,6 +20,7 @@ ROOT = Path(__file__).parents[1]
 
 # Children before parents; pointer columns cleared first to break cycles.
 _CLEANUP = [
+    "DELETE FROM pdf_imports",
     "DELETE FROM attempt_answers",
     "DELETE FROM quiz_attempts",
     "DELETE FROM quiz_snapshot_options",

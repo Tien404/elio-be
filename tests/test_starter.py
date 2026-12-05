@@ -128,5 +128,5 @@ def test_migrations_create_every_logical_model_table():
     sql = """
 """.join(p.read_text(encoding="utf-8") for p in sorted((root / "sql/migrations").glob("*.sql")))
     created = set(re.findall("CREATE TABLE (?:IF NOT EXISTS )?(\\w+)", sql))
-    team_additions = {"course_registrations"}  # The registration table extends the logical model.
+    team_additions = {"course_registrations", "pdf_imports"}
     assert created - {"schema_migrations"} == set(model) | team_additions

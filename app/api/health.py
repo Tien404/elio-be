@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 
 from app.core.errors import problem
 from app.infrastructure.db.connection import DatabaseUnavailable
@@ -17,6 +17,12 @@ def expected_migrations() -> set[str]:
 @router.get("/health/live")
 def live():
     return {"status": "alive"}
+
+
+@router.get("/health/version", include_in_schema=False)
+def version(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return {"sha": request.app.state.settings.release_sha}
 
 
 @router.get("/health/ready")

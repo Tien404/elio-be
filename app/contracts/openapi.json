@@ -4665,6 +4665,649 @@
         }
       }
     },
+    "/api/v1/offerings/{offeringId}/pdf-imports": {
+      "post": {
+        "tags": [
+          "pdf-imports"
+        ],
+        "summary": "Create Pdf Import",
+        "operationId": "createPdfImport",
+        "parameters": [
+          {
+            "name": "offeringId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Offeringid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged.",
+              "title": "X-Csrf-Token"
+            },
+            "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_createPdfImport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Current import version"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "private, no-store"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Permission or CSRF check failed"
+          },
+          "404": {
+            "description": "Import or class not found"
+          },
+          "409": {
+            "description": "Import state or request conflicts"
+          },
+          "413": {
+            "description": "PDF exceeds 10 MiB"
+          },
+          "422": {
+            "description": "Input is not a PDF"
+          }
+        }
+      }
+    },
+    "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}": {
+      "get": {
+        "tags": [
+          "pdf-imports"
+        ],
+        "summary": "Get Pdf Import",
+        "operationId": "getPdfImport",
+        "parameters": [
+          {
+            "name": "offeringId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Offeringid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Jobid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Current import version"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "private, no-store"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Permission or CSRF check failed"
+          },
+          "404": {
+            "description": "Import or class not found"
+          },
+          "409": {
+            "description": "Import state or request conflicts"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}/source": {
+      "get": {
+        "tags": [
+          "pdf-imports"
+        ],
+        "summary": "Download Pdf Import Source",
+        "operationId": "downloadPdfImportSource",
+        "parameters": [
+          {
+            "name": "offeringId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Offeringid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Jobid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "private, no-store"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Permission or CSRF check failed"
+          },
+          "404": {
+            "description": "Import or class not found"
+          },
+          "409": {
+            "description": "Import state or request conflicts"
+          },
+          "410": {
+            "description": "Source expired"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}/retry": {
+      "post": {
+        "tags": [
+          "pdf-imports"
+        ],
+        "summary": "Retry Pdf Import",
+        "operationId": "retryPdfImport",
+        "parameters": [
+          {
+            "name": "offeringId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Offeringid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Jobid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged.",
+              "title": "X-Csrf-Token"
+            },
+            "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$",
+              "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT.",
+              "title": "If-Match"
+            },
+            "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Current import version"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "private, no-store"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Permission or CSRF check failed"
+          },
+          "404": {
+            "description": "Import or class not found"
+          },
+          "409": {
+            "description": "Import state or request conflicts"
+          },
+          "410": {
+            "description": "Import expired"
+          },
+          "412": {
+            "description": "ETag is stale"
+          },
+          "422": {
+            "description": "The reviewed data is not valid"
+          }
+        }
+      }
+    },
+    "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}/group-plan": {
+      "post": {
+        "tags": [
+          "pdf-imports"
+        ],
+        "summary": "Plan Pdf Import Groups",
+        "operationId": "planPdfImportGroups",
+        "parameters": [
+          {
+            "name": "offeringId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Offeringid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Jobid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged.",
+              "title": "X-Csrf-Token"
+            },
+            "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$",
+              "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT.",
+              "title": "If-Match"
+            },
+            "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupBounds"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Current import version"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "private, no-store"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Permission or CSRF check failed"
+          },
+          "404": {
+            "description": "Import or class not found"
+          },
+          "409": {
+            "description": "Import state or request conflicts"
+          },
+          "410": {
+            "description": "Import expired"
+          },
+          "412": {
+            "description": "ETag is stale"
+          },
+          "422": {
+            "description": "The reviewed data is not valid"
+          }
+        }
+      }
+    },
+    "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}/confirm": {
+      "post": {
+        "tags": [
+          "pdf-imports"
+        ],
+        "summary": "Confirm Pdf Import",
+        "operationId": "confirmPdfImport",
+        "parameters": [
+          {
+            "name": "offeringId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Offeringid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Jobid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged.",
+              "title": "X-Csrf-Token"
+            },
+            "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$",
+              "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT.",
+              "title": "If-Match"
+            },
+            "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmAssignment"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfirmQuiz"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "ASSIGNMENT": "#/components/schemas/ConfirmAssignment",
+                    "QUIZ": "#/components/schemas/ConfirmQuiz"
+                  }
+                },
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Permission or CSRF check failed"
+          },
+          "404": {
+            "description": "Import or class not found"
+          },
+          "409": {
+            "description": "Import state or request conflicts"
+          },
+          "410": {
+            "description": "Import expired"
+          },
+          "412": {
+            "description": "ETag is stale"
+          },
+          "422": {
+            "description": "The reviewed data is not valid"
+          }
+        }
+      }
+    },
     "/api/v1/resources/{resourceId}/completion": {
       "put": {
         "tags": [
@@ -7797,6 +8440,17 @@
             ],
             "title": "Maxgroupsize"
           },
+          "minGroupSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mingroupsize"
+          },
           "groupFormation": {
             "type": "string",
             "enum": [
@@ -7882,6 +8536,158 @@
           "serverNow"
         ],
         "title": "Assignment"
+      },
+      "AssignmentDraft": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "topicId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topicid"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "INDIVIDUAL",
+              "GROUP"
+            ],
+            "title": "Mode",
+            "default": "INDIVIDUAL"
+          },
+          "maxGroupSize": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "description": "Group work only"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxgroupsize"
+          },
+          "groupFormation": {
+            "type": "string",
+            "enum": [
+              "SELF",
+              "INSTRUCTOR"
+            ],
+            "title": "Groupformation",
+            "default": "SELF"
+          },
+          "status": {
+            "type": "string",
+            "const": "DRAFT",
+            "title": "Status",
+            "default": "DRAFT"
+          },
+          "openAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Openat"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Dueat"
+          },
+          "cutoffAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cutoffat"
+          },
+          "maxScore": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Maxscore"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Weight",
+            "default": "0"
+          },
+          "fileIds": {
+            "items": {
+              "type": "integer",
+              "maximum": 2147483647.0,
+              "minimum": 1.0
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Fileids",
+            "default": []
+          },
+          "mandatory": {
+            "type": "boolean",
+            "title": "Mandatory",
+            "default": false
+          },
+          "minGroupSize": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mingroupsize"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "openAt",
+          "dueAt",
+          "cutoffAt",
+          "maxScore"
+        ],
+        "title": "AssignmentDraft"
       },
       "AssignmentGradeRecords": {
         "properties": {
@@ -8732,6 +9538,29 @@
         ],
         "title": "BankSelection"
       },
+      "Body_createPdfImport": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ASSIGNMENT",
+              "QUIZ"
+            ],
+            "title": "Kind"
+          },
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "file"
+        ],
+        "title": "Body_createPdfImport"
+      },
       "Body_prepareFile": {
         "properties": {
           "file": {
@@ -9007,6 +9836,73 @@
           "href"
         ],
         "title": "ChecklistItem"
+      },
+      "ConfirmAssignment": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "ASSIGNMENT",
+            "title": "Kind"
+          },
+          "assignment": {
+            "$ref": "#/components/schemas/AssignmentDraft"
+          },
+          "rosterFingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rosterfingerprint"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedGroup"
+            },
+            "type": "array",
+            "title": "Groups",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "assignment"
+        ],
+        "title": "ConfirmAssignment"
+      },
+      "ConfirmQuiz": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "QUIZ",
+            "title": "Kind"
+          },
+          "quiz": {
+            "$ref": "#/components/schemas/QuizRequest"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ScoredQuestion"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Questions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "quiz",
+          "questions"
+        ],
+        "title": "ConfirmQuiz"
       },
       "CreateAccountRequest": {
         "properties": {
@@ -10518,6 +11414,29 @@
         ],
         "title": "Group"
       },
+      "GroupBounds": {
+        "properties": {
+          "minGroupSize": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Mingroupsize"
+          },
+          "maxGroupSize": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Maxgroupsize"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "minGroupSize",
+          "maxGroupSize"
+        ],
+        "title": "GroupBounds"
+      },
       "GroupList": {
         "properties": {
           "assignmentId": {
@@ -10596,6 +11515,62 @@
         ],
         "title": "GroupMember"
       },
+      "GroupPlan": {
+        "properties": {
+          "minGroupSize": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Mingroupsize"
+          },
+          "maxGroupSize": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Maxgroupsize"
+          },
+          "rosterFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Rosterfingerprint"
+          },
+          "roster": {
+            "items": {
+              "$ref": "#/components/schemas/RosterMember"
+            },
+            "type": "array",
+            "title": "Roster"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "feasible": {
+            "type": "boolean",
+            "title": "Feasible"
+          },
+          "origin": {
+            "type": "string",
+            "const": "ALGORITHM",
+            "title": "Origin",
+            "default": "ALGORITHM"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "minGroupSize",
+          "maxGroupSize",
+          "rosterFingerprint",
+          "roster",
+          "groups",
+          "feasible"
+        ],
+        "title": "GroupPlan"
+      },
       "GroupRequest": {
         "properties": {
           "name": {
@@ -10659,6 +11634,284 @@
           "session"
         ],
         "title": "IdentityView"
+      },
+      "ImportIssue": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Message"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ImportIssue"
+      },
+      "ImportJob": {
+        "properties": {
+          "jobId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Jobid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ASSIGNMENT",
+              "QUIZ"
+            ],
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "PROCESSING",
+              "READY",
+              "FAILED",
+              "EXPIRED",
+              "SAVED"
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Schemaversion"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expiresat"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable"
+          },
+          "failureCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failurecode"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previewHash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previewhash"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ImportIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "groupPlan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "jobId",
+          "kind",
+          "status",
+          "version",
+          "schemaVersion",
+          "expiresAt",
+          "attempts",
+          "retryable",
+          "failureCode",
+          "source",
+          "preview",
+          "previewHash",
+          "issues",
+          "groupPlan",
+          "receipt"
+        ],
+        "title": "ImportJob"
+      },
+      "ImportPreview": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PreviewField"
+            },
+            "type": "object",
+            "title": "Fields"
+          },
+          "questions": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/PreviewField"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Questions",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fields"
+        ],
+        "title": "ImportPreview"
+      },
+      "ImportReceipt": {
+        "properties": {
+          "jobId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Jobid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ASSIGNMENT",
+              "QUIZ"
+            ],
+            "title": "Kind"
+          },
+          "draftId": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Draftid"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Savedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "jobId",
+          "kind",
+          "draftId",
+          "savedAt"
+        ],
+        "title": "ImportReceipt"
+      },
+      "ImportSource": {
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "title": "Sizebytes"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fileName",
+          "sizeBytes",
+          "sha256"
+        ],
+        "title": "ImportSource"
       },
       "InboxItem": {
         "properties": {
@@ -10909,6 +12162,7 @@
         ],
         "title": "JoinCodeRequest"
       },
+      "JsonValue": {},
       "LoginRequest": {
         "properties": {
           "email": {
@@ -11525,6 +12779,67 @@
           "upcoming"
         ],
         "title": "PersonalDashboard"
+      },
+      "PlannedGroup": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "memberIds": {
+            "items": {
+              "type": "integer",
+              "maximum": 2147483647.0,
+              "minimum": 1.0
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Memberids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "memberIds"
+        ],
+        "title": "PlannedGroup"
+      },
+      "PreviewField": {
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "PDF",
+              "TEACHER",
+              "ALGORITHM"
+            ],
+            "title": "Origin"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "origin"
+        ],
+        "title": "PreviewField"
       },
       "ProgressPage": {
         "properties": {
@@ -12788,6 +14103,119 @@
         ],
         "title": "Reviser"
       },
+      "RosterMember": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Id"
+          },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "title": "RosterMember"
+      },
+      "ScoredQuestion": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "TRUE_FALSE"
+            ],
+            "title": "Type"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 1000,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 8,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "correctOption": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 8.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correctoption"
+          },
+          "correctAnswer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correctanswer"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "text",
+          "points"
+        ],
+        "title": "ScoredQuestion"
+      },
       "SessionView": {
         "properties": {
           "account": {
@@ -12847,6 +14275,27 @@
         ],
         "title": "SignUpRequest",
         "description": "Public student registration."
+      },
+      "SourceReference": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "excerpt": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Excerpt"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page",
+          "excerpt"
+        ],
+        "title": "SourceReference"
       },
       "StudentGradeRow": {
         "properties": {

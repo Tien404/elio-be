@@ -1,0 +1,134 @@
+name: elio
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend-env: &backend-env
+  ELIO_ENVIRONMENT: production
+  ELIO_SESSION_COOKIE_SECURE: "true"
+  ELIO_SELF_REGISTRATION_ENABLED: "false"
+  ELIO_DATABASE_URL: ${ELIO_DATABASE_URL:?Set ELIO_DATABASE_URL}
+  ELIO_PRIVATE_FILES_DIR: /var/lib/elio/private
+  ELIO_CREDENTIAL_OUTBOX_DIR: /var/lib/elio/credential-outbox
+
+x-backend: &backend
+  image: ${ELIO_BACKEND_IMAGE:?Set ELIO_BACKEND_IMAGE}
+  platform: linux/amd64
+  environment: *backend-env
+  volumes:
+    - type: bind
+      source: ${ELIO_PRIVATE_HOST_DIR:-/var/lib/elio/private}
+      target: /var/lib/elio/private
+      bind:
+        create_host_path: false
+  depends_on:
+    db:
+      condition: service_healthy
+  networks:
+    - database
+  logging: *logging
+
+services:
+  web:
+    image: ${ELIO_FRONTEND_IMAGE:?Set ELIO_FRONTEND_IMAGE}
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      ELIO_SITE_ADDRESS: ${ELIO_SITE_ADDRESS:-eliolms.me}
+    ports:
+      - "${ELIO_HTTP_PORT:-80}:80"
+      - "${ELIO_HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      gateway:
+        ipv4_address: ${ELIO_CADDY_IP:-172.30.60.2}
+    logging: *logging
+
+  api:
+    <<: *backend
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      FORWARDED_ALLOW_IPS: ${ELIO_CADDY_IP:-172.30.60.2}
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--no-access-log"]
+    volumes:
+      - type: bind
+        source: ${ELIO_PRIVATE_HOST_DIR:-/var/lib/elio/private}
+        target: /var/lib/elio/private
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ELIO_OUTBOX_HOST_DIR:-/var/lib/elio/credential-outbox}
+        target: /var/lib/elio/credential-outbox
+        bind:
+          create_host_path: false
+    networks:
+      - gateway
+      - database
+
+  worker:
+    <<: *backend
+    profiles: [jobs]
+    command: ["python", "-m", "app.worker", "--check"]
+    healthcheck:
+      disable: true
+
+  pdf-worker:
+    <<: *backend
+    profiles: [pdf-import]
+    restart: unless-stopped
+    stop_grace_period: 100s
+    command: ["python", "-m", "app.worker", "--serve-pdf-imports"]
+    environment:
+      <<: *backend-env
+      ELIO_PDF_PROVIDER: ${ELIO_PDF_PROVIDER:-off}
+      ELIO_GEMINI_MODEL: ${ELIO_GEMINI_MODEL:-gemini-3.1-flash-lite}
+      ELIO_GEMINI_API_KEY: ${ELIO_GEMINI_API_KEY:-}
+    networks:
+      - database
+      - pdf_egress
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,time; from pathlib import Path; p=Path('/tmp/elio-pdf-heartbeat'); sys.exit(not p.is_file() or time.time()-p.stat().st_mtime > 120)"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  db:
+    image: mysql:8.4
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-elio}
+      MYSQL_USER: ${MYSQL_USER:-elio}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - database
+    logging: *logging
+
+networks:
+  gateway:
+    ipam:
+      config:
+        - subnet: ${ELIO_GATEWAY_SUBNET:-172.30.60.0/24}
+  database:
+    internal: true
+  pdf_egress: {}
+
+volumes:
+  mysql_data:
+  caddy_data:
+  caddy_config:
