@@ -9,9 +9,10 @@ requires-python = ">=3.12"
 dependencies = [
  "fastapi>=0.115,<1", "starlette>=0.46,<1", "uvicorn>=0.30,<1",
  "PyMySQL[rsa]>=1.1,<2", "pydantic-settings>=2,<3", "python-multipart>=0.0.18,<1",
+ "pypdf>=7.2,<8", "httpx>=0.27,<1",
 ]
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "httpx>=0.27,<1", "ruff>=0.9,<1", "jsonschema>=4,<5"]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1", "jsonschema>=4,<5"]
 [project.scripts]
 elio-worker = "app.worker:main"
 [tool.setuptools.packages.find]

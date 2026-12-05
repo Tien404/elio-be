@@ -9,7 +9,7 @@ from app.infrastructure.db.sql import Sql, violated_constraint
 
 _ASSIGNMENT_SELECT = """SELECT a.activity_id, a.offering_id, a.topic_id, a.title, a.max_score,
         a.status, a.version, a.weight_pct, a.is_mandatory, x.instructions, x.open_at, x.due_at, x.cutoff_at,
-        x.is_group_work, x.max_group_size, x.group_formation
+        x.is_group_work, x.max_group_size, x.min_group_size, x.group_formation
     FROM activities AS a
     JOIN assignments AS x ON x.activity_id = a.activity_id"""
 
@@ -53,8 +53,8 @@ class AssessmentRepository:
         )
         self.sql.execute(
             """INSERT INTO assignments (activity_id, instructions, open_at, due_at, cutoff_at,
-                   is_group_work, max_group_size)
-               VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                   is_group_work, max_group_size, min_group_size)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
             activity_id,
             data["instructions"] or "",
             _utc(data["openAt"]),
@@ -62,6 +62,7 @@ class AssessmentRepository:
             _utc(data["cutoffAt"]),
             data["mode"] == "GROUP",
             data["maxGroupSize"],
+            data.get("minGroupSize"),
         )
         return activity_id
 

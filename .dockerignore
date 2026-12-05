@@ -1,0 +1,11 @@
+**
+!app/
+!app/**
+!scripts/
+!scripts/*.py
+!sql/
+!sql/migrations/
+!sql/migrations/*.sql
+!requirements.lock.txt
+**/__pycache__
+**/.env*

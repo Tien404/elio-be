@@ -117,3 +117,23 @@ Chạy lệnh này khi thay đổi contract API. Bộ test đối chiếu tài l
 Phiên đăng nhập dùng cookie và CSRF token. Các thao tác có kiểm soát phiên bản dùng `If-Match`;
 xác nhận nộp bài dùng `Idempotency-Key` để có thể thử lại hoặc tra biên nhận khi mất phản hồi.
 Tùy chọn tự đăng ký được công bố qua `/api/v1/auth/options` để frontend hiển thị chức năng phù hợp.
+
+## Task 6a — Production
+
+[deploy/README.md](deploy/README.md) hướng dẫn chạy image Linux amd64 trên VM, cấu hình Compose, migration, worker, deploy/rollback và backup/restore. `requirements.lock.txt` chỉ cài các dependency runtime cho Docker image. Cách chạy local và file `requirements-dev.lock.txt` tiếp tục dùng như trên.
+
+`/health/version` trả Git SHA được đóng vào image qua build arg `RELEASE_SHA`. Route vận hành này tách khỏi readiness và snapshot OpenAPI. Worker ghi dòng JSON `worker_succeeded` cùng thời gian UTC sau mỗi lần chạy thành công.
+
+## Task 6b — Contract PDF import
+
+Prefix `/api/v1/offerings/{offeringId}/pdf-imports`. Tạo job qua multipart `file`, `kind` và `Idempotency-Key`. Các mutation dùng CSRF. Lấy job để đọc ETag rồi gửi `If-Match` vào retry, lập nhóm hoặc xác nhận. Confirm nhận payload phân theo `kind` và thêm `Idempotency-Key`. Xem OpenAPI về trường đã duyệt và kiểu biên nhận.
+
+Giảng viên phải là chủ job và còn quyền với lớp để đọc nguồn, preview hoặc nhận lại biên nhận. Source và preview hết hạn sau 24 giờ. Worker cleanup xóa bytes và dữ liệu preview hết hạn, giữ khóa/hash và biên nhận chống replay vô thời hạn trên database pilot. Source nằm dưới `ELIO_PRIVATE_FILES_DIR/pdf-imports`; các đường upload học liệu và bài nộp giữ nguyên. Job mới ở `QUEUED` cho đến khi worker riêng nhận job.
+
+### Worker trích xuất PDF
+
+Job QUEUED được xử lý bởi `python -m app.worker --process-pdf-imports` (một job) hoặc `--serve-pdf-imports` (vòng lặp). Dùng `ELIO_PDF_PROVIDER=fake` với fixture tổng hợp. Giá trị mặc định `off` giữ worker tắt. Để dùng Gemini, đặt `ELIO_PDF_PROVIDER=gemini`, `ELIO_GEMINI_API_KEY` và tùy chọn `ELIO_GEMINI_MODEL` (mặc định `gemini-3.1-flash-lite`). Cấu hình key vào môi trường worker, không chuyển vào API, frontend hay log. Chỉ gửi PDF mẫu tổng hợp qua gói miễn phí.
+
+Worker kiểm tra lease và quyền lớp trước khi dùng AI. Parser `pypdf` đọc theo trang ở tiến trình con với môi trường trống, giới hạn 10 MiB, 30 trang và tối đa 30 giây trong ngân sách 90 giây/lần. PDF mã hóa, hỏng hoặc không có lớp chữ bị từ chối. Gemini nhận JSON gồm số trang và chữ cần trích xuất; output qua Pydantic và đối chiếu đoạn nguồn. Trường thiếu giữ trống và có cảnh báo. Retry tối đa ba lần xử lý. Worker chỉ ghi preview hoặc lỗi. Giảng viên xác nhận qua API để tạo draft.
+
+`--cleanup-staging` dọn cả nguồn và preview PDF đã hết hạn 24 giờ. Xem [cấu hình Compose và vận hành worker](deploy/README.md).
