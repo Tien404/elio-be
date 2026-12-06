@@ -7367,6 +7367,593 @@
     }
   },
   {
+    "operationId": "createPdfImport",
+    "phase": "MAIN_ADAPTATION",
+    "requirements": [],
+    "screens": [],
+    "method": "POST",
+    "path": "/api/v1/offerings/{offeringId}/pdf-imports",
+    "designPath": "/offerings/{offeringId}/pdf-imports",
+    "summary": "Create Pdf Import",
+    "description": "",
+    "parameters": [
+      {
+        "name": "offeringId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Offeringid"
+        }
+      },
+      {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged.",
+          "title": "X-Csrf-Token"
+        },
+        "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "multipart/form-data": {
+          "schema": {
+            "$ref": "#/components/schemas/Body_createPdfImport"
+          }
+        }
+      }
+    },
+    "responses": {
+      "202": {
+        "description": "Successful Response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ImportJob"
+            }
+          }
+        },
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string"
+            },
+            "description": "private, no-store"
+          }
+        }
+      },
+      "400": {
+        "description": "Invalid request"
+      },
+      "401": {
+        "description": "Session required"
+      },
+      "403": {
+        "description": "Permission or CSRF check failed"
+      },
+      "404": {
+        "description": "Import or class not found"
+      },
+      "409": {
+        "description": "Import state or request conflicts"
+      },
+      "413": {
+        "description": "PDF exceeds 10 MiB"
+      },
+      "422": {
+        "description": "Input is not a PDF"
+      }
+    },
+    "success": [
+      "202"
+    ]
+  },
+  {
+    "operationId": "getPdfImport",
+    "phase": "MAIN_ADAPTATION",
+    "requirements": [],
+    "screens": [],
+    "method": "GET",
+    "path": "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}",
+    "designPath": "/offerings/{offeringId}/pdf-imports/{jobId}",
+    "summary": "Get Pdf Import",
+    "description": "",
+    "parameters": [
+      {
+        "name": "offeringId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Offeringid"
+        }
+      },
+      {
+        "name": "jobId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Jobid"
+        }
+      }
+    ],
+    "requestBody": null,
+    "responses": {
+      "200": {
+        "description": "Successful Response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ImportJob"
+            }
+          }
+        },
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string"
+            },
+            "description": "private, no-store"
+          }
+        }
+      },
+      "400": {
+        "description": "Invalid request"
+      },
+      "401": {
+        "description": "Session required"
+      },
+      "403": {
+        "description": "Permission or CSRF check failed"
+      },
+      "404": {
+        "description": "Import or class not found"
+      },
+      "409": {
+        "description": "Import state or request conflicts"
+      },
+      "422": {
+        "description": "Validation Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "success": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "downloadPdfImportSource",
+    "phase": "MAIN_ADAPTATION",
+    "requirements": [],
+    "screens": [],
+    "method": "GET",
+    "path": "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}/source",
+    "designPath": "/offerings/{offeringId}/pdf-imports/{jobId}/source",
+    "summary": "Download Pdf Import Source",
+    "description": "",
+    "parameters": [
+      {
+        "name": "offeringId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Offeringid"
+        }
+      },
+      {
+        "name": "jobId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Jobid"
+        }
+      }
+    ],
+    "requestBody": null,
+    "responses": {
+      "200": {
+        "description": "Successful Response",
+        "content": {
+          "application/pdf": {
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          }
+        },
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string"
+            },
+            "description": "private, no-store"
+          }
+        }
+      },
+      "400": {
+        "description": "Invalid request"
+      },
+      "401": {
+        "description": "Session required"
+      },
+      "403": {
+        "description": "Permission or CSRF check failed"
+      },
+      "404": {
+        "description": "Import or class not found"
+      },
+      "409": {
+        "description": "Import state or request conflicts"
+      },
+      "410": {
+        "description": "Source expired"
+      },
+      "422": {
+        "description": "Validation Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "success": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "retryPdfImport",
+    "phase": "MAIN_ADAPTATION",
+    "requirements": [],
+    "screens": [],
+    "method": "POST",
+    "path": "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}/retry",
+    "designPath": "/offerings/{offeringId}/pdf-imports/{jobId}/retry",
+    "summary": "Retry Pdf Import",
+    "description": "",
+    "parameters": [
+      {
+        "name": "offeringId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Offeringid"
+        }
+      },
+      {
+        "name": "jobId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Jobid"
+        }
+      },
+      {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged.",
+          "title": "X-Csrf-Token"
+        },
+        "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
+      }
+    ],
+    "requestBody": null,
+    "responses": {
+      "200": {
+        "description": "Successful Response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ImportJob"
+            }
+          }
+        },
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string"
+            },
+            "description": "private, no-store"
+          }
+        }
+      },
+      "400": {
+        "description": "Invalid request"
+      },
+      "401": {
+        "description": "Session required"
+      },
+      "403": {
+        "description": "Permission or CSRF check failed"
+      },
+      "404": {
+        "description": "Import or class not found"
+      },
+      "409": {
+        "description": "Import state or request conflicts"
+      },
+      "410": {
+        "description": "Import expired"
+      },
+      "422": {
+        "description": "The reviewed data is not valid"
+      }
+    },
+    "success": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "planPdfImportGroups",
+    "phase": "MAIN_ADAPTATION",
+    "requirements": [],
+    "screens": [],
+    "method": "POST",
+    "path": "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}/group-plan",
+    "designPath": "/offerings/{offeringId}/pdf-imports/{jobId}/group-plan",
+    "summary": "Plan Pdf Import Groups",
+    "description": "",
+    "parameters": [
+      {
+        "name": "offeringId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Offeringid"
+        }
+      },
+      {
+        "name": "jobId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Jobid"
+        }
+      },
+      {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged.",
+          "title": "X-Csrf-Token"
+        },
+        "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/GroupBounds"
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "Successful Response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ImportJob"
+            }
+          }
+        },
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string"
+            },
+            "description": "private, no-store"
+          }
+        }
+      },
+      "400": {
+        "description": "Invalid request"
+      },
+      "401": {
+        "description": "Session required"
+      },
+      "403": {
+        "description": "Permission or CSRF check failed"
+      },
+      "404": {
+        "description": "Import or class not found"
+      },
+      "409": {
+        "description": "Import state or request conflicts"
+      },
+      "410": {
+        "description": "Import expired"
+      },
+      "422": {
+        "description": "The reviewed data is not valid"
+      }
+    },
+    "success": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "confirmPdfImport",
+    "phase": "MAIN_ADAPTATION",
+    "requirements": [],
+    "screens": [],
+    "method": "POST",
+    "path": "/api/v1/offerings/{offeringId}/pdf-imports/{jobId}/confirm",
+    "designPath": "/offerings/{offeringId}/pdf-imports/{jobId}/confirm",
+    "summary": "Confirm Pdf Import",
+    "description": "",
+    "parameters": [
+      {
+        "name": "offeringId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Offeringid"
+        }
+      },
+      {
+        "name": "jobId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Jobid"
+        }
+      },
+      {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged.",
+          "title": "X-Csrf-Token"
+        },
+        "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmAssignment"
+              },
+              {
+                "$ref": "#/components/schemas/ConfirmQuiz"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "ASSIGNMENT": "#/components/schemas/ConfirmAssignment",
+                "QUIZ": "#/components/schemas/ConfirmQuiz"
+              }
+            },
+            "title": "Body"
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "Successful Response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ImportReceipt"
+            }
+          }
+        }
+      },
+      "400": {
+        "description": "Invalid request"
+      },
+      "401": {
+        "description": "Session required"
+      },
+      "403": {
+        "description": "Permission or CSRF check failed"
+      },
+      "404": {
+        "description": "Import or class not found"
+      },
+      "409": {
+        "description": "Import state or request conflicts"
+      },
+      "410": {
+        "description": "Import expired"
+      },
+      "422": {
+        "description": "The reviewed data is not valid"
+      }
+    },
+    "success": [
+      "201"
+    ]
+  },
+  {
     "operationId": "markResourceComplete",
     "method": "PUT",
     "path": "/api/v1/resources/{resourceId}/completion",
