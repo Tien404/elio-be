@@ -42,6 +42,32 @@ def _redacted_pages(pages):
     }
 
 
+ANSWER_LINE = re.compile(
+    r"(?:answer(?:\s+key)?|correct\s+answer|đáp\s+án(?:\s+đúng)?)\s*[:=]\s*(.+)",
+    re.IGNORECASE,
+)
+
+
+def _answer_in_source(field, pages, options=None):
+    if field.source is None:
+        return False
+    excerpt = " ".join(field.source.excerpt.split())
+    for line in pages.get(field.source.page, "").splitlines():
+        line = " ".join(line.split())
+        match = ANSWER_LINE.fullmatch(line)
+        if not match or line not in excerpt:
+            continue
+        choice = match[1].rstrip(".").casefold()
+        if options is None:
+            accepted = {"true", "đúng"} if field.value else {"false", "sai"}
+        else:
+            index = field.value - 1
+            accepted = {str(index + 1), chr(ord("a") + index), options[index].strip().casefold()}
+        if choice in accepted:
+            return True
+    return False
+
+
 def _validated_preview(extraction, pages, blank_pages):
     issues = [
         ImportIssue(
@@ -175,6 +201,17 @@ def _validated_preview(extraction, pages, blank_pages):
                 "Only single-choice and true/false questions can be saved.",
                 prefix + "type",
             )
+        if kind in ("SINGLE_CHOICE", "TRUE_FALSE"):
+            answer_key = "correctOption" if kind == "SINGLE_CHOICE" else "correctAnswer"
+            evidence = values[answer_key]
+            choices = values["options"].value if kind == "SINGLE_CHOICE" else None
+            if evidence.value is not None and not _answer_in_source(evidence, pages, choices):
+                values[answer_key] = PreviewField(value=None, origin="PDF", source=evidence.source)
+                mark(
+                    "REVIEW_REQUIRED",
+                    "Confirm the answer from an explicit answer line.",
+                    prefix + answer_key,
+                )
         questions.append(values)
 
     values = fields(extraction, ["title", "totalPoints"])

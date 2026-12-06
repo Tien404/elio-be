@@ -33,6 +33,16 @@ def test_release_version_is_separate_from_readiness():
         assert response.json() == {"sha": sha}
         assert response.headers["cache-control"] == "no-store"
         assert client.get("/health/ready").status_code == 503
+        result = client.head("/health/ready")
+        assert result.status_code == 503
+        assert result.content == b""
+
+
+def test_head_readiness_matches_get_for_installed_schema(api):
+    assert api.get("/health/ready").status_code == 200
+    result = api.head("/health/ready")
+    assert result.status_code == 200
+    assert result.content == b""
 
 
 def test_worker_heartbeat_only_on_success(capsys):

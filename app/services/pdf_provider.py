@@ -142,14 +142,17 @@ class FakeProvider:
 
 
 def _gemini_schema(model):
-    # Gemini's JSON Schema subset lacks defaults and string-length keywords.
+    # Keep strict validation local. Numeric and array bounds multiply the state
+    # space of the nested quiz response beyond what Gemini can serve.
+    omitted = {"default", "minLength", "maxLength"}
+    if model is QuizExtraction:
+        omitted.update(
+            {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minItems", "maxItems"}
+        )
+
     def trim(value):
         if isinstance(value, dict):
-            return {
-                key: trim(child)
-                for key, child in value.items()
-                if key not in {"default", "minLength", "maxLength"}
-            }
+            return {key: trim(child) for key, child in value.items() if key not in omitted}
         if isinstance(value, list):
             return [trim(child) for child in value]
         return value
@@ -177,11 +180,13 @@ class GeminiProvider:
                             "For every value, provide the page and a short verbatim supporting excerpt. Use null "
                             "when missing, unclear, or conflicting. Do not solve questions or infer answers, "
                             "deadlines, scores, or group limits. Copy the deadline literally, including any explicit "
-                            "time zone. CorrectOption is 1-based and needs an explicit "
+                            "time zone. Copy the complete answer line including its answer label verbatim. "
+                            "CorrectOption is 1-based and needs an explicit "
                             "answer marker or key. Keep question order, flag unsupported types as UNSUPPORTED, "
                             "including multiple-answer and free-text questions. Leave a conflicting answer or score null. "
                             "For true/false, only an explicit False is a false answer. Report the printed total "
-                            "separately from individual points. Output only the requested JSON."
+                            "separately from individual points. For quizzes, return at most 100 questions "
+                            "with no more than 8 choices each. Output only the requested JSON."
                         )
                     }
                 ]
