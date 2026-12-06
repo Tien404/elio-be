@@ -13,26 +13,22 @@ from tests.test_quizzes import _published, _true_false
 PDF = b"%PDF-1.7\nsynthetic test fixture\n%%EOF"
 
 
-def upload(teacher, base, key="create-1", kind="ASSIGNMENT", content=PDF, name="Demo.pdf"):
+def upload(teacher, base, kind="ASSIGNMENT", content=PDF, name="Demo.pdf"):
     return teacher.client.post(
         base,
-        headers={**teacher.headers(), "Idempotency-Key": key},
+        headers=teacher.headers(),
         files={"file": (name, content, "application/pdf")},
         data={"kind": kind},
     )
 
 
-def post(teacher, url, version, body=None, key=None):
-    headers = teacher.headers(version)
-    if key:
-        headers["Idempotency-Key"] = key
-    return teacher.client.post(url, headers=headers, json=body)
+def post(teacher, url, body=None):
+    return teacher.client.post(url, headers=teacher.headers(), json=body)
 
 
 def ready(service, job_id):
-    lease = service.claim(job_id)
-    assert lease is not None
-    assert service.record_extraction(job_id, lease, preview=ImportPreview(fields={}), issues=[])
+    assert service.claim(job_id)
+    assert service.record_extraction(job_id, preview=ImportPreview(fields={}), issues=[])
 
 
 def setup(api):
@@ -45,16 +41,12 @@ def setup(api):
     )
 
 
-def test_create_race_and_private_source(api, database):
+def test_create_permissions_and_private_source(api, database):
     course, service, base = setup(api)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: upload(course.prof, base), range(2)))
-    assert [result.status_code for result in results] == [202, 202]
-    job_id = results[0].json()["jobId"]
-    assert results[1].json()["jobId"] == job_id
+    created = upload(course.prof, base)
+    assert created.status_code == 202
+    job_id = created.json()["jobId"]
     url = f"{base}/{job_id}"
-    assert upload(course.prof, base, content=PDF + b"changed").status_code == 409
-    assert upload(course.prof, base, kind="QUIZ").status_code == 409
     assert upload(course.prof, base, content=b"fake PDF").status_code == 422
     assert upload(course.student, base).status_code == 403
     assert course.student.get(url).status_code == 403
@@ -73,9 +65,8 @@ def test_create_race_and_private_source(api, database):
     assert co_member.status_code == 201
     assert co.get(url).status_code == 404
     assert co.get(url + "/source").status_code == 404
-    assert post(co, url + "/retry", 1).status_code == 404
+    assert post(co, url + "/retry").status_code == 404
     preview = course.prof.get(url)
-    assert preview.headers["etag"] == '"1"'
     assert preview.headers["cache-control"] == "private, no-store"
     assert "sourceKey" not in preview.json()["source"]
     source = course.prof.get(url + "/source")
@@ -132,9 +123,9 @@ def test_individual_confirm_does_not_create_groups(api, database):
     payload = assignment_payload(course.student.account_id)
     payload["assignment"].update(mode="INDIVIDUAL", minGroupSize=None, maxGroupSize=None)
     payload["groups"] = []
-    saved = post(course.prof, url, 3, payload, "individual")
+    saved = post(course.prof, url, payload)
     assert saved.status_code == 201
-    assert post(course.prof, url, 1, payload, "individual").json() == saved.json()
+    assert post(course.prof, url, payload).json() == saved.json()
     with database.read_connection() as connection:
         sql = Sql(connection)
         assert sql.scalar("SELECT COUNT(*) FROM assignments WHERE min_group_size IS NULL") == 1
@@ -147,24 +138,22 @@ def test_group_confirm_saves_once_and_keeps_receipt_after_expiry(api, database):
     job_id = upload(course.prof, base).json()["jobId"]
     url = f"{base}/{job_id}"
     payload = assignment_payload(course.student.account_id)
-    unready = post(course.prof, url + "/confirm", 1, payload, "confirm-1")
+    unready = post(course.prof, url + "/confirm", payload)
     assert unready.status_code == 409
     ready(service, job_id)
-    check = post(course.prof, url + "/group-plan", 3, {"minGroupSize": 2, "maxGroupSize": 3})
+    check = post(course.prof, url + "/group-plan", {"minGroupSize": 2, "maxGroupSize": 3})
     assert check.json()["groupPlan"]["feasible"] is False
-    reply = post(course.prof, url + "/group-plan", 4, {"minGroupSize": 1, "maxGroupSize": 2})
-    assert reply.headers["etag"] == '"5"'
+    reply = post(course.prof, url + "/group-plan", {"minGroupSize": 1, "maxGroupSize": 2})
     plan = reply.json()["groupPlan"]
     assert plan["groups"][0]["memberIds"] == [course.student.account_id]
     payload["rosterFingerprint"] = plan["rosterFingerprint"]
     invalid = payload | {"groups": [{"name": "Invalid", "memberIds": [course.outsider.account_id]}]}
-    assert post(course.prof, url + "/confirm", 5, invalid, "confirm-1").status_code == 422
-    assert post(course.prof, url + "/confirm", 4, payload, "confirm-1").status_code == 412
+    assert post(course.prof, url + "/confirm", invalid).status_code == 422
     with database.transaction() as connection:
         Sql(connection).execute(
             "UPDATE users SET status='LOCKED' WHERE user_id=%s", course.student.account_id
         )
-    stale_roster = post(course.prof, url + "/confirm", 5, payload, "confirm-1")
+    stale_roster = post(course.prof, url + "/confirm", payload)
     assert stale_roster.json()["code"] == "ROSTER_CHANGED"
     with database.transaction() as connection:
         sql = Sql(connection)
@@ -172,19 +161,10 @@ def test_group_confirm_saves_once_and_keeps_receipt_after_expiry(api, database):
         sql.execute("UPDATE users SET status='ACTIVE' WHERE user_id=%s", course.student.account_id)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(
-            pool.map(
-                lambda _: post(course.prof, url + "/confirm", 5, payload, "confirm-1"), range(2)
-            )
-        )
+        results = list(pool.map(lambda _: post(course.prof, url + "/confirm", payload), range(2)))
     assert [item.status_code for item in results] == [201, 201]
     saved = results[0].json()
     assert saved == results[1].json()
-    assert post(course.prof, url + "/confirm", 1, payload, "other-key").status_code == 409
-    changed = payload | {"assignment": payload["assignment"] | {"title": "Different"}}
-    assert post(course.prof, url + "/confirm", 1, changed, "confirm-1").status_code == 409
-    equivalent = payload | {"assignment": payload["assignment"] | {"maxScore": 2}}
-    assert post(course.prof, url + "/confirm", 1, equivalent, "confirm-1").json() == saved
     with database.transaction() as connection:
         sql = Sql(connection)
         assert sql.scalar("SELECT COUNT(*) FROM assignments WHERE min_group_size=1") == 1
@@ -199,36 +179,29 @@ def test_group_confirm_saves_once_and_keeps_receipt_after_expiry(api, database):
     assert not list(service.storage.root.glob("*/*"))
     assert course.prof.get(url + "/source").status_code == 410
     assert course.prof.get(url).json()["receipt"] == saved
-    assert post(course.prof, url + "/confirm", 1, payload, "confirm-1").json() == saved
+    assert post(course.prof, url + "/confirm", payload).json() == saved
 
 
-def test_lease_retry_expiry_and_tombstone(api, database):
+def test_retry_and_expiry_cleanup(api, database):
     course, service, base = setup(api)
     job_id = upload(course.prof, base).json()["jobId"]
     url = f"{base}/{job_id}"
-    assert course.prof.client.post(url + "/retry", headers={"If-Match": '"1"'}).status_code == 403
-    old = service.claim(job_id)
+    assert course.prof.client.post(url + "/retry").status_code == 403
+    assert service.claim(job_id)
     assert service.record_extraction(
-        job_id, old, preview=None, issues=[], failure_code="TIMEOUT", retryable=True
+        job_id, preview=None, issues=[], failure_code="TIMEOUT", retryable=True
     )
-    assert post(course.prof, url + "/retry", 3).json()["status"] == "QUEUED"
-    assert post(course.prof, url + "/retry", 3).status_code == 412
-    current = service.claim(job_id)
-    assert current != old
-    assert not service.record_extraction(job_id, old, preview=ImportPreview(fields={}), issues=[])
+    assert post(course.prof, url + "/retry").json()["status"] == "QUEUED"
+    assert service.claim(job_id)
     with database.transaction() as connection:
         Sql(connection).execute(
             "UPDATE pdf_imports SET expires_at=UTC_TIMESTAMP(6) WHERE job_id=%s", job_id
         )
     assert course.prof.get(url).json()["status"] == "EXPIRED"
-    assert not service.record_extraction(
-        job_id, current, preview=ImportPreview(fields={}), issues=[]
-    )
-    assert post(course.prof, url + "/retry", 5).status_code == 410
+    assert not service.record_extraction(job_id, preview=ImportPreview(fields={}), issues=[])
+    assert post(course.prof, url + "/retry").status_code == 410
     assert service.cleanup_expired() == 1
-    assert upload(course.prof, base).json()["jobId"] == job_id
     assert course.prof.get(url).json()["source"] is None
-    assert upload(course.prof, base, content=PDF + b"new").status_code == 409
 
 
 def test_quiz_confirm_is_atomic_and_preserves_published_snapshot(api, database, monkeypatch):
@@ -260,14 +233,12 @@ def test_quiz_confirm_is_atomic_and_preserves_published_snapshot(api, database, 
             },
         ],
     }
-    assert post(course.student, url + "/confirm", 3, body, "saved").status_code == 403
+    assert post(course.student, url + "/confirm", body).status_code == 403
     assert (
         post(
             course.prof,
             url + "/confirm",
-            3,
             body | {"quiz": body["quiz"] | {"totalPoints": 5}},
-            "saved",
         ).status_code
         == 422
     )
@@ -275,13 +246,10 @@ def test_quiz_confirm_is_atomic_and_preserves_published_snapshot(api, database, 
         invalid = dict(body["questions"][0])
         del invalid[field]
         changed = body | {"questions": [invalid, body["questions"][1]]}
-        assert post(course.prof, url + "/confirm", 3, changed, "saved").status_code == 400
+        assert post(course.prof, url + "/confirm", changed).status_code == 400
     unsupported = body["questions"][0] | {"type": "ESSAY"}
     assert (
-        post(
-            course.prof, url + "/confirm", 3, body | {"questions": [unsupported]}, "saved"
-        ).status_code
-        == 400
+        post(course.prof, url + "/confirm", body | {"questions": [unsupported]}).status_code == 400
     )
 
     insert = QuizRepository.insert_question
@@ -294,15 +262,15 @@ def test_quiz_confirm_is_atomic_and_preserves_published_snapshot(api, database, 
     with monkeypatch.context() as patch:
         patch.setattr(QuizRepository, "insert_question", unavailable)
         with pytest.raises(RuntimeError, match="synthetic failure"):
-            post(course.prof, url + "/confirm", 3, body, "saved")
+            post(course.prof, url + "/confirm", body)
     assert course.prof.get(url).json()["status"] == "READY"
     with database.read_connection() as connection:
         sql = Sql(connection)
         assert sql.scalar("SELECT COUNT(*) FROM quiz_questions") == 1
 
-    saved = post(course.prof, url + "/confirm", 3, body, "saved")
+    saved = post(course.prof, url + "/confirm", body)
     assert saved.status_code == 201, saved.text
-    assert post(course.prof, url + "/confirm", 1, body, "saved").json() == saved.json()
+    assert post(course.prof, url + "/confirm", body).json() == saved.json()
     draft_url = f"/api/v1/quizzes/{saved.json()['draftId']}"
     draft = course.prof.get(draft_url).json()
     assert draft["status"] == "DRAFT"
@@ -321,7 +289,7 @@ def test_quiz_confirm_is_atomic_and_preserves_published_snapshot(api, database, 
         )
     assert course.prof.get(url).status_code == 409
     assert course.prof.get(url + "/source").status_code == 409
-    assert post(course.prof, url + "/confirm", 3, body, "saved").status_code == 409
+    assert post(course.prof, url + "/confirm", body).status_code == 409
 
 
 def test_additive_migrations_preserve_legacy_group_and_can_rerun(api, database):

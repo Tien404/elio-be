@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import Field, JsonValue, StringConstraints, model_validator
 
 from app.api.schemas.assessment import AssignmentRequest
-from app.api.schemas.common import Id, Instant, RequestModel, ResponseModel, Version
+from app.api.schemas.common import Id, Instant, RequestModel, ResponseModel
 from app.api.schemas.quiz import Points, QuestionRequest, QuizRequest
 
 ImportKind = Literal["ASSIGNMENT", "QUIZ"]
@@ -84,15 +84,12 @@ class ImportJob(ResponseModel):
     jobId: Id
     kind: ImportKind
     status: ImportStatus
-    version: Version
-    schemaVersion: Version
     expiresAt: Instant
     attempts: int
     retryable: bool
     failureCode: str | None
     source: ImportSource | None
     preview: ImportPreview | None
-    previewHash: Fingerprint | None
     issues: list[ImportIssue]
     groupPlan: GroupPlan | None
     receipt: ImportReceipt | None

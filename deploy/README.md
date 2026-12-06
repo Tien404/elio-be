@@ -31,3 +31,48 @@ Tải nguyên bộ backup xuống thư mục riêng và chạy `./restore.sh DOW
 ## Kiểm chứng cục bộ
 
 Xem README repo backend để chạy Ruff, migrate và pytest bằng MySQL test có schema kết thúc `_test`. Trong repo frontend, chạy `HUSKY=0 npm ci`, `npm run check`, `npm test` và build riêng với `VITE_DATA_SOURCE=api` và `mock`. Tạo checkout/thư mục test riêng và dùng mật khẩu giả. Hai workflow dùng cùng lệnh và không nhận credential thật cho job CI.
+
+## Vận hành sau bàn giao
+
+Mốc xác minh 06/12/2026: `elio-vm` trong `elio-rg`, East Asia, `Standard_B2als_v2`, IP tĩnh `52.175.52.180`, domain `eliolms.me`. Hai image GHCR đang để public theo quyết định triển khai. GitHub Actions đã tự deploy cả hai repo. Dùng mục release SHA/digest và log trong hồ sơ nghiệm thu Task 6 để đối chiếu đúng lượt chạy.
+
+### Kiểm tra sau deploy hoặc khởi động VM
+
+```sh
+curl -fsS https://eliolms.me/health/live
+curl -fsS https://eliolms.me/health/ready
+curl -fsSI https://eliolms.me/health/ready
+curl -fsS https://eliolms.me/health/version
+curl -fsS https://eliolms.me/frontend-version.txt
+```
+
+Đối chiếu hai SHA với `/opt/elio/.current-release` và digest trong lượt publish. Tại VM kiểm tra `systemctl list-timers --all 'elio*'`, nhật ký `worker_succeeded` của từng unit và trạng thái healthy của PDF worker. Lịch đã chạy: quiz mỗi phút, staging mỗi 5 phút. UptimeRobot Free dùng HEAD readiness mỗi 5 phút. [Monitor](https://dashboard.uptimerobot.com/monitors/804925883)
+
+### Lấy lại một bản backup từ Azure Blob
+
+Thực hiện trên VM bằng tài khoản vận hành. Chọn đúng ID bundle từ log backup. Biến dưới đây trỏ bộ production đã restore thử. Chạy `./backup.sh` trong cửa sổ bảo trì nếu cần chụp thêm. Lịch tự động ở trên là ví dụ, lượt bàn giao xác nhận các lần backup gọi thủ công.
+
+```sh
+cd /opt/elio
+bundle=20261206T030028Z.5oBPC0
+downloads="$(mktemp -d)"
+AZCOPY_AUTO_LOGIN_TYPE=MSI azcopy copy \
+  "https://eliobackup31024.blob.core.windows.net/elio-backups/${bundle}" \
+  "$downloads/" --recursive=true
+./restore.sh "$downloads/$bundle" "$downloads/restored"
+```
+
+Đối chiếu `SHA256SUMS`, hệ thống restore riêng và migration trước khi chạy smoke. Với bản có dữ liệu kiểm chứng, dùng prefix `restore-fixtures/20261206T023731Z.9SP9yl` trên Blob, tên thư mục tải về là phần cuối của prefix. Kiểm tra biên nhận V1/V2, bản hiện hành, replay và SHA-256 theo log bàn giao. Giữ dữ liệu tải về ở thư mục riêng quyền hạn chế. Sau phép thử chỉ dọn các container, volume và thư mục cô lập đã tạo cho lần đó.
+
+### Deallocate để tiết kiệm credit
+
+Sắp trước cửa sổ ngừng dịch vụ, báo người xem demo và tạm pause monitor readiness nếu phù hợp. Tắt từ trong guest có thể vẫn giữ VM ở trạng thái cấp phát. Dùng Azure Portal **Stop** và xác nhận **Stopped (deallocated)**, hoặc dùng Azure CLI đã đăng nhập đúng subscription:
+
+```sh
+az vm deallocate --resource-group elio-rg --name elio-vm
+az vm get-instance-view --resource-group elio-rg --name elio-vm \
+  --query "instanceView.statuses[?starts_with(code, 'PowerState/')].displayStatus" -o tsv
+az vm start --resource-group elio-rg --name elio-vm
+```
+
+Chỉ chạy lệnh `start` khi cần phục vụ trở lại. Khi deallocated, phí compute dừng. Đĩa, IP tĩnh và Blob vẫn có thể tính phí. CD, worker, timer và đường dẫn công khai gián đoạn trong lúc VM tắt. Sau khi bật lại, xác minh DNS/IP, Docker, timer, cả hai SHA và HTTPS rồi resume monitor. Chưa diễn tập deallocate trong lượt nghiệm thu. [Trạng thái và tính phí Azure VM](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing) · [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/vm#az-vm-deallocate)

@@ -7,8 +7,8 @@ from pydantic import SecretStr
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from app.services.pdf_extraction import _redacted_pages, _validated_preview, process_one
-from app.services.pdf_parser import MAX_BYTES, ExtractionError, extract_in_subprocess, parse_pdf
+from app.services.pdf_extraction import _validated_preview, process_one
+from app.services.pdf_parser import MAX_BYTES, ExtractionError, parse_pdf
 from app.services.pdf_provider import FakeProvider, GeminiProvider, QuizExtraction, _gemini_schema
 from tests.test_pdf_imports import post, setup, upload
 
@@ -39,9 +39,9 @@ def synthetic_pdf(text=None, *, page_count=1, encrypted=False):
         return buffer.getvalue()
 
 
-def test_parser_preserves_page_number_and_runs_in_subprocess():
+def test_parser_preserves_page_number():
     pdf = synthetic_pdf("Synthetic assignment", page_count=30)
-    pages = extract_in_subprocess(pdf, 15)
+    pages = parse_pdf(pdf)
     assert len(pages) == 30
     assert pages[0] == "Synthetic assignment"
     assert pages[1] == ""
@@ -159,9 +159,8 @@ def test_gemini_quiz_schema_omits_bounds_but_local_validation_keeps_them():
     assert '"additionalProperties": false' in external
 
 
-def test_gemini_validates_response_and_sends_only_minimized_text():
-    page = "Synthetic quiz. test@example.com\npassword: fixture-private"
-    pages = _redacted_pages([page])
+def test_gemini_validates_response_and_sends_only_extracted_text():
+    pages = {1: "Synthetic quiz."}
 
     def handler(request):
         assert request.headers["x-goog-api-key"] == "fixture-key"
@@ -170,7 +169,7 @@ def test_gemini_validates_response_and_sends_only_minimized_text():
         assert set(body) == {"contents", "generationConfig", "systemInstruction"}
         text = body["contents"][0]["parts"][0]["text"]
         assert "Synthetic quiz" in text
-        assert not any(item in text for item in ("test@example.com", "fixture-private", "%PDF"))
+        assert "%PDF" not in text
         config = body["generationConfig"]
         assert config["responseMimeType"] == "application/json"
         assert "responseJsonSchema" in config
@@ -249,9 +248,7 @@ def test_worker_uses_fake_provider_without_creating_drafts(api, database):
 
     course, service, base = setup(api)
     for kind in ("ASSIGNMENT", "QUIZ"):
-        accepted = upload(
-            course.prof, base, key=kind, kind=kind, content=synthetic_pdf("Synthetic content")
-        )
+        accepted = upload(course.prof, base, kind=kind, content=synthetic_pdf("Synthetic content"))
         assert accepted.status_code == 202
         assert process_one(service, FakeProvider()) == 1
         job = course.prof.get(f"{base}/{accepted.json()['jobId']}").json()
@@ -280,6 +277,6 @@ def test_worker_retries_only_three_attempts(api):
         assert job["status"] == "FAILED"
         assert job["failureCode"] == "AI_TIMEOUT"
         assert job["attempts"] == attempt
-        retry = post(course.prof, url + "/retry", job["version"])
+        retry = post(course.prof, url + "/retry")
         assert retry.status_code == (200 if attempt < 3 else 409)
     assert process_one(service, Unavailable()) == 0

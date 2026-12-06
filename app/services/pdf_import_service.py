@@ -2,13 +2,12 @@
 
 import hashlib
 import json
-import secrets
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from app.api.schemas.pdf_imports import ConfirmAssignment, ImportIssue, ImportPreview, ImportReceipt
-from app.core.errors import ApiError, conflict, not_found, version_conflict
+from app.core.errors import ApiError, conflict, not_found
 from app.domain.context import Actor
 from app.infrastructure.db.repositories.assessment_repository import AssessmentRepository
 from app.infrastructure.db.repositories.course_repository import CourseRepository
@@ -16,13 +15,12 @@ from app.infrastructure.db.repositories.group_repository import GroupRepository
 from app.infrastructure.db.sql import Sql, violated_constraint
 from app.infrastructure.file_storage import CHUNK, FileStorage
 from app.services.access import require_teacher
-from app.services.pdf_parser import MAX_BYTES
 from app.services.quiz_service import QuizService
 from app.services.submission_service import SubmissionService
 
+MAX_BYTES = 10 * 1024 * 1024
 MAX_ATTEMPTS = 3
 LIFETIME = timedelta(hours=24)
-LEASE = timedelta(minutes=2)
 
 
 def _json(value):
@@ -46,11 +44,6 @@ def _expired():
     return ApiError(410, "IMPORT_EXPIRED", "This PDF import has expired.")
 
 
-def _check_version(row, expected):
-    if row["version"] != expected:
-        raise version_conflict(row["version"])
-
-
 def _active(row, now):
     if row["expires_at"] <= now:
         raise _expired()
@@ -72,15 +65,12 @@ def _view(row, now):
         "jobId": row["job_id"],
         "kind": row["kind"],
         "status": status,
-        "version": row["version"] + int(expired and row["source_key"] is not None),
-        "schemaVersion": row["schema_version"],
         "expiresAt": row["expires_at"],
         "attempts": row["attempts"],
         "retryable": not expired and bool(row["retryable"]) and row["attempts"] < MAX_ATTEMPTS,
         "failureCode": None if expired else row["failure_code"],
         "source": source,
         "preview": preview,
-        "previewHash": _hash({"preview": preview, "groupPlan": plan}) if preview else None,
         "issues": json.loads(row["issues"]) if not expired and row["issues"] else [],
         "groupPlan": plan,
         "receipt": json.loads(row["receipt"]) if row["receipt"] else None,
@@ -162,36 +152,23 @@ class PdfImportService:
         self.database = database
         self.storage = FileStorage(private_files_dir / "pdf-imports")
 
-    def create(self, actor, offering_id, kind, key, filename, stream):
+    def create(self, actor, offering_id, kind, filename, stream):
         with self.database.transaction() as connection:
             require_teacher(CourseRepository(Sql(connection)), actor, offering_id)
         size, digest = _source_digest(stream)
-        request_hash = _hash({"kind": kind, "sha256": digest})
         name = Path((filename or "").replace("\\", "/")).name
         name = "".join(char for char in name if char.isprintable())[:255] or "source.pdf"
         with self.database.transaction() as connection:
             sql = Sql(connection)
             require_teacher(CourseRepository(sql), actor, offering_id)
             now = AssessmentRepository(sql).db_now()
-            existing = sql.one(
-                """SELECT * FROM pdf_imports
-                   WHERE offering_id=%s AND created_by=%s AND create_key=%s FOR UPDATE""",
-                offering_id,
-                actor.user_id,
-                key,
-            )
-            if existing:
-                if existing["create_hash"] != request_hash:
-                    raise conflict("IMPORT_KEY_CONFLICT", "This key was used with different input.")
-                return _view(existing, now)
-
             source = self.storage.save(stream, max_bytes=MAX_BYTES)
             try:
                 job_id = sql.insert(
                     """INSERT INTO pdf_imports
                        (offering_id, created_by, kind, expires_at, source_key, source_name,
-                        source_size, source_sha256, create_key, create_hash)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                        source_size, source_sha256)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
                     offering_id,
                     actor.user_id,
                     kind,
@@ -200,8 +177,6 @@ class PdfImportService:
                     name,
                     size,
                     digest,
-                    key,
-                    request_hash,
                 )
             except Exception:
                 self.storage.delete(source.key)
@@ -235,54 +210,47 @@ class PdfImportService:
                 raise
             return stream, row["source_name"], row["source_size"]
 
-    def retry(self, actor, offering_id, job_id, version):
+    def retry(self, actor, offering_id, job_id):
         with self.database.transaction() as connection:
             sql = Sql(connection)
             row = _owned_job(sql, actor, offering_id, job_id)
             now = AssessmentRepository(sql).db_now()
             _active(row, now)
-            _check_version(row, version)
             if row["status"] != "FAILED" or not row["retryable"] or row["attempts"] >= MAX_ATTEMPTS:
                 raise conflict("IMPORT_NOT_RETRYABLE", "This import cannot be retried.")
             sql.execute(
                 """UPDATE pdf_imports SET status='QUEUED', retryable=FALSE, failure_code=NULL,
-                   issues=NULL, version=version+1 WHERE job_id=%s""",
+                   issues=NULL WHERE job_id=%s""",
                 job_id,
             )
             return _view(_job(sql, job_id), now)
 
-    def group_plan(self, actor, offering_id, job_id, version, bounds):
+    def group_plan(self, actor, offering_id, job_id, bounds):
         with self.database.transaction() as connection:
             sql = Sql(connection)
             row = _owned_job(sql, actor, offering_id, job_id)
             now = AssessmentRepository(sql).db_now()
             _active(row, now)
-            _check_version(row, version)
             if row["status"] != "READY" or row["kind"] != "ASSIGNMENT":
                 raise conflict("GROUP_PLAN_UNAVAILABLE", "This assignment preview is not ready.")
             plan = _plan(_roster(sql, offering_id), bounds)
             sql.execute(
-                """UPDATE pdf_imports SET group_plan=%s, roster_fingerprint=%s, version=version+1
-                   WHERE job_id=%s""",
+                "UPDATE pdf_imports SET group_plan=%s, roster_fingerprint=%s WHERE job_id=%s",
                 _json(plan),
                 plan["rosterFingerprint"],
                 job_id,
             )
             return _view(_job(sql, job_id), now)
 
-    def confirm(self, actor, offering_id, job_id, version, key, body):
-        payload_hash = _hash(body.model_dump())
+    def confirm(self, actor, offering_id, job_id, body):
         with self.database.transaction() as connection:
             sql = Sql(connection)
             row = _owned_job(sql, actor, offering_id, job_id)
             if row["status"] == "SAVED":
-                if (row["confirm_key"], row["confirm_hash"]) != (key, payload_hash):
-                    raise conflict("IMPORT_CONFIRM_CONFLICT", "This import already has a draft.")
                 return json.loads(row["receipt"])
 
             now = AssessmentRepository(sql).db_now()
             _active(row, now)
-            _check_version(row, version)
             if row["status"] != "READY":
                 raise conflict("IMPORT_NOT_READY", "Review a ready preview before saving.")
             if row["kind"] != body.kind:
@@ -304,10 +272,8 @@ class PdfImportService:
                 )
             receipt = ImportReceipt(jobId=job_id, kind=body.kind, draftId=draft_id, savedAt=now)
             sql.execute(
-                """UPDATE pdf_imports SET status='SAVED', confirm_key=%s, confirm_hash=%s,
-                   draft_id=%s, receipt=%s, version=version+1 WHERE job_id=%s""",
-                key,
-                payload_hash,
+                """UPDATE pdf_imports SET status='SAVED', draft_id=%s, receipt=%s
+                   WHERE job_id=%s""",
                 draft_id,
                 receipt.model_dump_json(),
                 job_id,
@@ -367,18 +333,16 @@ class PdfImportService:
                    WHERE p.expires_at>UTC_TIMESTAMP(6) AND o.state<>'ARCHIVED'
                    AND m.status='ACTIVE' AND m.course_role IN ('PRIMARY_INSTRUCTOR','CO_INSTRUCTOR')
                    AND u.status='ACTIVE' AND u.role='INSTRUCTOR' AND u.must_change_pwd=FALSE
-                   AND (p.status='QUEUED' OR (p.status='PROCESSING'
-                       AND p.lease_expires_at<=UTC_TIMESTAMP(6)))
+                   AND p.status='QUEUED'
                    ORDER BY p.job_id LIMIT 20"""
             )
         for row in rows:
-            token = self.claim(row["job_id"])
-            if token:
-                return row["job_id"], token
+            if self.claim(row["job_id"]):
+                return row["job_id"]
         return None
 
-    def leased_source(self, job_id, token):
-        """Recheck the current owner and lease immediately before accessing source or using AI."""
+    def processing_source(self, job_id):
+        """Recheck the current owner before reading the PDF or calling the AI provider."""
         with self.database.transaction() as connection:
             sql = Sql(connection)
             owner = self._active_owner(sql, job_id)
@@ -391,12 +355,7 @@ class PdfImportService:
             except ApiError:
                 return None
             now = AssessmentRepository(sql).db_now()
-            if (
-                row["status"] != "PROCESSING"
-                or row["lease_token"] != token
-                or row["lease_expires_at"] <= now
-                or row["expires_at"] <= now
-            ):
+            if row["status"] != "PROCESSING" or row["expires_at"] <= now:
                 return None
             return row["kind"], row["source_key"], row["source_sha256"]
 
@@ -410,60 +369,51 @@ class PdfImportService:
             job_id,
         )
 
-    def claim(self, job_id):
-        """Reserve one attempt for a trusted worker. No provider invocation here."""
+    def claim(self, job_id) -> bool:
+        """Reserve one queued job for processing."""
         with self.database.transaction() as connection:
             sql = Sql(connection)
             owner = self._active_owner(sql, job_id)
             if not owner:
-                return None
+                return False
             actor = Actor(owner["created_by"], "INSTRUCTOR")
             try:
                 row = _owned_job(sql, actor, owner["offering_id"], job_id)
             except ApiError:
-                return None
+                return False
             now = AssessmentRepository(sql).db_now()
-            lease_lost = row["status"] == "PROCESSING" and row["lease_expires_at"] <= now
-            if row["expires_at"] <= now or (row["status"] != "QUEUED" and not lease_lost):
-                return None
+            if row["expires_at"] <= now or row["status"] != "QUEUED":
+                return False
             if row["attempts"] >= MAX_ATTEMPTS:
                 sql.execute(
                     """UPDATE pdf_imports SET status='FAILED', failure_code='ATTEMPTS_EXHAUSTED',
-                       retryable=FALSE, lease_token=NULL, lease_expires_at=NULL, version=version+1
-                       WHERE job_id=%s""",
+                       retryable=FALSE WHERE job_id=%s""",
                     job_id,
                 )
-                return None
-            token = secrets.token_hex(16)
+                return False
             sql.execute(
-                """UPDATE pdf_imports SET status='PROCESSING', attempts=attempts+1,
-                   lease_token=%s, lease_expires_at=%s, version=version+1 WHERE job_id=%s""",
-                token,
-                min(now + LEASE, row["expires_at"]),
+                "UPDATE pdf_imports SET status='PROCESSING', attempts=attempts+1 WHERE job_id=%s",
                 job_id,
             )
-            return token
+            return True
 
     def record_extraction(
         self,
         job_id,
-        token,
         *,
         preview: ImportPreview | None,
         issues: list[ImportIssue],
         failure_code: str | None = None,
         retryable: bool = False,
-    ):
-        """Store a validated result only while its worker still owns the lease."""
+    ) -> bool:
+        """Store a validated preview or failure for a processing job."""
         if (preview is None) == (failure_code is None):
             raise ValueError("Supply either a preview or a failure code.")
         with self.database.transaction() as connection:
             updated = Sql(connection).execute(
                 """UPDATE pdf_imports SET status=%s, preview=%s, issues=%s, failure_code=%s,
-                   retryable=%s AND attempts < %s, lease_token=NULL, lease_expires_at=NULL,
-                   version=version+1
-                   WHERE job_id=%s AND status='PROCESSING' AND lease_token=%s
-                   AND lease_expires_at>UTC_TIMESTAMP(6) AND expires_at>UTC_TIMESTAMP(6)""",
+                   retryable=%s AND attempts < %s
+                   WHERE job_id=%s AND status='PROCESSING' AND expires_at>UTC_TIMESTAMP(6)""",
                 "READY" if preview is not None else "FAILED",
                 preview.model_dump_json() if preview is not None else None,
                 _json([issue.model_dump() for issue in issues]),
@@ -471,18 +421,17 @@ class PdfImportService:
                 retryable and failure_code is not None,
                 MAX_ATTEMPTS,
                 job_id,
-                token,
             )
             return updated == 1
 
     def cleanup_expired(self):
-        """Purge source and preview, retaining compact replay records."""
+        """Delete expired source files and previews while keeping saved receipts."""
         with self.database.transaction() as connection:
             sql = Sql(connection)
             rows = sql.all(
                 """SELECT job_id, source_key FROM pdf_imports
                    WHERE expires_at<=UTC_TIMESTAMP(6) AND source_key IS NOT NULL
-                   ORDER BY expires_at, job_id LIMIT 100 FOR UPDATE SKIP LOCKED"""
+                   ORDER BY expires_at, job_id LIMIT 100 FOR UPDATE"""
             )
             for row in rows:
                 self.storage.delete(row["source_key"])
@@ -490,26 +439,7 @@ class PdfImportService:
                     """UPDATE pdf_imports SET status=IF(status='SAVED','SAVED','EXPIRED'),
                        source_key=NULL, source_name=NULL, source_size=NULL, source_sha256=NULL,
                        preview=NULL, issues=NULL, group_plan=NULL, roster_fingerprint=NULL,
-                       failure_code=NULL, retryable=FALSE, lease_token=NULL, lease_expires_at=NULL,
-                       version=version+1 WHERE job_id=%s""",
+                       failure_code=NULL, retryable=FALSE WHERE job_id=%s""",
                     row["job_id"],
                 )
-        self._cleanup_orphaned_sources()
         return len(rows)
-
-    def _cleanup_orphaned_sources(self):
-        # A file left by a killed uploader cannot be referenced until its transaction commits.
-        # Leave an extra lease window before inspecting it.
-        cutoff = datetime.now(UTC).timestamp() - (LIFETIME + LEASE).total_seconds()
-        with self.database.read_connection() as connection:
-            sql = Sql(connection)
-            for path in self.storage.root.glob("*/*"):
-                key = path.stem
-                if len(key) != 32 or not all(char in "0123456789abcdef" for char in key):
-                    continue
-                try:
-                    old = path.stat().st_mtime < cutoff
-                except FileNotFoundError:
-                    continue
-                if old and not sql.scalar("SELECT 1 FROM pdf_imports WHERE source_key=%s", key):
-                    path.unlink(missing_ok=True)

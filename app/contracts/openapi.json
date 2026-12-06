@@ -4685,16 +4685,6 @@
             }
           },
           {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9._:-]{1,128}$",
-              "title": "Idempotency-Key"
-            }
-          },
-          {
             "name": "X-CSRF-Token",
             "in": "header",
             "required": false,
@@ -4734,12 +4724,6 @@
               }
             },
             "headers": {
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Current import version"
-              },
               "Cache-Control": {
                 "schema": {
                   "type": "string"
@@ -4814,12 +4798,6 @@
               }
             },
             "headers": {
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Current import version"
-              },
               "Cache-Control": {
                 "schema": {
                   "type": "string"
@@ -4985,18 +4963,6 @@
               "title": "X-Csrf-Token"
             },
             "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^\"[1-9][0-9]*\"$",
-              "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT.",
-              "title": "If-Match"
-            },
-            "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT."
           }
         ],
         "responses": {
@@ -5010,12 +4976,6 @@
               }
             },
             "headers": {
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Current import version"
-              },
               "Cache-Control": {
                 "schema": {
                   "type": "string"
@@ -5041,9 +5001,6 @@
           },
           "410": {
             "description": "Import expired"
-          },
-          "412": {
-            "description": "ETag is stale"
           },
           "422": {
             "description": "The reviewed data is not valid"
@@ -5098,18 +5055,6 @@
               "title": "X-Csrf-Token"
             },
             "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^\"[1-9][0-9]*\"$",
-              "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT.",
-              "title": "If-Match"
-            },
-            "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT."
           }
         ],
         "requestBody": {
@@ -5133,12 +5078,6 @@
               }
             },
             "headers": {
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Current import version"
-              },
               "Cache-Control": {
                 "schema": {
                   "type": "string"
@@ -5164,9 +5103,6 @@
           },
           "410": {
             "description": "Import expired"
-          },
-          "412": {
-            "description": "ETag is stale"
           },
           "422": {
             "description": "The reviewed data is not valid"
@@ -5205,16 +5141,6 @@
             }
           },
           {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9._:-]{1,128}$",
-              "title": "Idempotency-Key"
-            }
-          },
-          {
             "name": "X-CSRF-Token",
             "in": "header",
             "required": false,
@@ -5231,18 +5157,6 @@
               "title": "X-Csrf-Token"
             },
             "description": "Session-bound CSRF token from SessionView.csrfToken. Never logged."
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^\"[1-9][0-9]*\"$",
-              "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT.",
-              "title": "If-Match"
-            },
-            "description": "ETag version you read, e.g. \"3\". Stale -> 412 VERSION_CONFLICT."
           }
         ],
         "requestBody": {
@@ -5298,9 +5212,6 @@
           },
           "410": {
             "description": "Import expired"
-          },
-          "412": {
-            "description": "ETag is stale"
           },
           "422": {
             "description": "The reviewed data is not valid"
@@ -11707,16 +11618,6 @@
             ],
             "title": "Status"
           },
-          "version": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Version"
-          },
-          "schemaVersion": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Schemaversion"
-          },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
@@ -11761,18 +11662,6 @@
               }
             ]
           },
-          "previewHash": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Previewhash"
-          },
           "issues": {
             "items": {
               "$ref": "#/components/schemas/ImportIssue"
@@ -11807,15 +11696,12 @@
           "jobId",
           "kind",
           "status",
-          "version",
-          "schemaVersion",
           "expiresAt",
           "attempts",
           "retryable",
           "failureCode",
           "source",
           "preview",
-          "previewHash",
           "issues",
           "groupPlan",
           "receipt"

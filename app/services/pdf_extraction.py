@@ -7,7 +7,7 @@ from decimal import Decimal
 from time import monotonic
 
 from app.api.schemas.pdf_imports import ImportIssue, ImportPreview, PreviewField, SourceReference
-from app.services.pdf_parser import MAX_BYTES, MESSAGES, ExtractionError, extract_in_subprocess
+from app.services.pdf_parser import MAX_BYTES, MESSAGES, ExtractionError, parse_pdf
 from app.services.pdf_provider import (
     AssignmentExtraction,
     FakeProvider,
@@ -16,11 +16,6 @@ from app.services.pdf_provider import (
 )
 
 ATTEMPT_SECONDS = 90
-PARSE_SECONDS = 30
-CONTACT_PATTERN = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
-SECRET_LINE_PATTERN = re.compile(
-    r"(?im)^\s*(?:api[ _-]?key|password|access[ _-]?token|secret)\s*[:=].*$"
-)
 FAILURE_MESSAGES = {
     **MESSAGES,
     "SOURCE_UNAVAILABLE": "The original PDF is missing. Upload it again.",
@@ -32,14 +27,6 @@ FAILURE_MESSAGES = {
     "AI_INCOMPLETE_OUTPUT": "The extraction ended without a complete preview.",
     "OWNER_NO_LONGER_ELIGIBLE": "The owner can no longer process an import for this class.",
 }
-
-
-def _redacted_pages(pages):
-    return {
-        index: SECRET_LINE_PATTERN.sub("[removed]", CONTACT_PATTERN.sub("[removed]", page))
-        for index, page in enumerate(pages, start=1)
-        if page
-    }
 
 
 ANSWER_LINE = re.compile(
@@ -238,13 +225,12 @@ def configured_provider(settings) -> PdfProvider:
 
 
 def process_one(service, provider: PdfProvider) -> int:
-    claimed = service.claim_next()
-    if claimed is None:
+    job_id = service.claim_next()
+    if job_id is None:
         return 0
-    job_id, token = claimed
     deadline = monotonic() + ATTEMPT_SECONDS
     try:
-        source = service.leased_source(job_id, token)
+        source = service.processing_source(job_id)
         if source is None:
             raise ExtractionError("OWNER_NO_LONGER_ELIGIBLE")
         kind, key, expected_hash = source
@@ -257,10 +243,8 @@ def process_one(service, provider: PdfProvider) -> int:
             raise ExtractionError("PDF_TOO_LARGE")
         if hashlib.sha256(data).hexdigest() != expected_hash:
             raise ExtractionError("SOURCE_HASH_MISMATCH")
-        raw_pages = extract_in_subprocess(data, min(PARSE_SECONDS, deadline - monotonic()))
-        pages = _redacted_pages(raw_pages)
-        if service.leased_source(job_id, token) is None:
-            raise ExtractionError("OWNER_NO_LONGER_ELIGIBLE")
+        raw_pages = parse_pdf(data)
+        pages = {index: text for index, text in enumerate(raw_pages, start=1) if text}
         remaining = deadline - monotonic()
         if remaining <= 0:
             raise ExtractionError("AI_TIMEOUT", retryable=True)
@@ -270,11 +254,10 @@ def process_one(service, provider: PdfProvider) -> int:
         )
         if monotonic() > deadline:
             raise ExtractionError("AI_TIMEOUT", retryable=True)
-        service.record_extraction(job_id, token, preview=preview, issues=issues)
+        service.record_extraction(job_id, preview=preview, issues=issues)
     except ExtractionError as error:
         service.record_extraction(
             job_id,
-            token,
             preview=None,
             issues=[ImportIssue(code=error.code, message=FAILURE_MESSAGES[error.code])],
             failure_code=error.code,
