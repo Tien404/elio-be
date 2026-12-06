@@ -21,7 +21,7 @@ python -m pip install --no-deps --no-build-isolation -e .
 cp .env.example .env
 ```
 
-*Windows PowerShell:*
+_Windows PowerShell:_
 
 ```powershell
 py -3.12 -m venv .venv
@@ -75,11 +75,11 @@ python -m app.worker --cleanup-staging
 
 Password for all seeded local accounts is **`12345678`**:
 
-| Role          | Email                                      |
-| ------------- | ------------------------------------------ |
-| Admin         | `admin@gmail.com`                          |
-| Instructor    | `teacher@gmail.com`, `teacher2@gmail.com`  |
-| Student       | `student@gmail.com`, `student2@gmail.com`  |
+| Role       | Email                                     |
+| ---------- | ----------------------------------------- |
+| Admin      | `admin@gmail.com`                         |
+| Instructor | `teacher@gmail.com`, `teacher2@gmail.com` |
+| Student    | `student@gmail.com`, `student2@gmail.com` |
 
 Sample course join codes: `ELIO26`, `SQL261`, `WEB261`, `TST261`.
 
