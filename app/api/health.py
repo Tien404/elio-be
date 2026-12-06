@@ -25,6 +25,7 @@ def version(request: Request, response: Response):
     return {"sha": request.app.state.settings.release_sha}
 
 
+@router.head("/health/ready", include_in_schema=False)
 @router.get("/health/ready")
 def ready(request: Request):
     database = request.app.state.database
