@@ -100,4 +100,19 @@ python -m pytest -q -rs --tb=short
 ruff check . && ruff format --check .
 ```
 
+### Quick test commands
+
+If `.env` already sets `ELIO_TEST_DATABASE_URL` to a migrated `_test` database, pytest reads it
+from `.env` directly (no exports needed) and creates its own temporary file folders. Docker must be
+running (`docker compose start`), otherwise the MySQL tests fail to connect.
+
+```sh
+python -m pytest -q                                                    # everything
+python -m pytest tests/test_quizzes.py -q                              # one file
+python -m pytest tests/test_quizzes.py::test_publish_freezes_the_quiz  # one test
+python -m pytest -k "late or window" -v                                # filter by test name
+python -m pytest --lf -x                                               # rerun last failures, stop at first
+python -m pytest -v -rs                                                # list every test + skip reasons
+```
+
 Production deployment and Azure Blob backup/restore instructions are in [deploy/README.md](deploy/README.md).
